@@ -1,0 +1,49 @@
+version: "3.8"
+
+services:
+  hardhat:
+    image: node:20-alpine
+    working_dir: /app
+    volumes:
+      - ./blockchain:/app
+    ports:
+      - "8545:8545"
+    command: sh -c "npm install && npx hardhat node"
+    healthcheck:
+      test: ["CMD", "nc", "-z", "localhost", "8545"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  backend:
+    build: ./backend
+    ports:
+      - "3001:3001"
+    volumes:
+      - ./backend:/app
+      - /app/node_modules
+    environment:
+      - DATABASE_URL=file:./prisma/dev.db
+      - RPC_URL=http://hardhat:8545
+      - MARKETPLACE_ADDRESS=${MARKETPLACE_ADDRESS}
+      - NFT_ADDRESS=${NFT_ADDRESS}
+      - IPFS_GATEWAY=https://rose-effective-vicuna-152.mypinata.cloud/ipfs/
+    depends_on:
+      hardhat:
+        condition: service_healthy
+
+  frontend:
+    build: ./frontend
+    ports:
+      - "3000:3000"
+    volumes:
+      - ./frontend:/app
+      - /app/node_modules
+    environment:
+      - NEXT_PUBLIC_API_URL=http://localhost:3001
+      - NEXT_PUBLIC_RPC_URL=http://localhost:8545
+    depends_on:
+      - backend
+
+volumes:
+  db_data:
